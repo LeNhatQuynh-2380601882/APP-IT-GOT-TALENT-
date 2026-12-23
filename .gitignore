@@ -1,0 +1,53 @@
+# Bảo mật
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+android/key.properties
+
+# File build
+build/
+*.apk
+*.aab
+*.ipa
+
+# IDE
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+*.log
+*.swp
+
+# Android
+android/.gradle/
+android/captures/
+android/local.properties
+android/app/debug
+android/app/profile
+android/app/release
+GeneratedPluginRegistrant.java
+!android/gradle/wrapper/gradle-wrapper.jar
+
+# iOS / macOS
+ios/**/DerivedData/
+ios/**/Pods/
+ios/Flutter/ephemeral/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+macos/Flutter/ephemeral/
+macos/Flutter/GeneratedPluginRegistrant.*
