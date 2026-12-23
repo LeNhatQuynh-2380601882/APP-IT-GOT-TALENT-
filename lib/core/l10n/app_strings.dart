@@ -100,10 +100,10 @@ class AppStrings {
         'Camera: Extended Signs & Alphabet (KVSL)',
       );
   String get cameraExtDesc => t(
-        '4 khuôn mở rộng lấy cảm hứng từ bộ KVSL: Số 4, Ngón cái đồng ý, '
-        'Ký hiệu OK, Chữ L.',
-        '4 extended KVSL-inspired templates: Four fingers, Thumbs up, '
-        'OK sign, Letter L.',
+        '7 khuôn mở rộng: Số 4, Ngón cái đồng ý, Ký hiệu OK, Chữ L, '
+        'Yêu thương (ILY), Gọi điện thoại và Chữ I.',
+        '7 extended templates: Four fingers, Thumbs up, OK sign, '
+        'Letter L, I Love You (ILY), Call Me, and Letter I.',
       );
   String get cameraStartBtn =>
       t('Bắt đầu luyện tập với Camera', 'Start Camera Practice');
@@ -153,7 +153,9 @@ class AppStrings {
   String get testVoiceBtn => t('Nghe thử giọng đọc', 'Test Voice');
   String get profileSection => t('Thông tin người dùng', 'User Profile');
   String get customGestureNote => t(
-        'Hỗ trợ 9 khuôn nhận diện 21 điểm khung xương (5 cơ bản + 4 mở rộng KVSL).',
-        'Supports 9 21-point hand skeleton templates (5 core + 4 KVSL extended).',
+        'Hỗ trợ 12 khuôn nhận diện 21 điểm khung xương (5 cơ bản + 7 mở rộng). '
+        'Nhấn vào từng cử chỉ để tùy chỉnh câu thoại riêng hoặc bật SOS.',
+        'Supports 12 21-point hand skeleton templates (5 core + 7 extended). '
+        'Tap any gesture to customize its spoken phrase or SOS alert.',
       );
 }

@@ -8,6 +8,7 @@ import 'core/providers/history_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/responsive_layout.dart';
 import 'features/auth_custom_gesture/auth_custom_gesture_screen.dart';
+import 'features/auth_custom_gesture/auth_gesture_service.dart';
 import 'features/dictionary/dictionary_screen.dart';
 import 'features/quiz_history/history_screen.dart';
 import 'features/quiz_history/quiz_screen.dart';
@@ -15,22 +16,32 @@ import 'features/tts_emergency/communication_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final settingsProvider = AppSettingsProvider();
   try {
     await DatabaseHelper.instance.seedInitialData();
+    await AuthGestureService.instance.loadCurrentUser();
+    await settingsProvider.loadFromStorage();
   } catch (e) {
     debugPrint('Khởi tạo cơ sở dữ liệu thất bại: $e');
   }
-  runApp(const HandSpeakApp());
+  runApp(HandSpeakApp(settingsProvider: settingsProvider));
 }
 
 class HandSpeakApp extends StatelessWidget {
-  const HandSpeakApp({super.key});
+  const HandSpeakApp({super.key, this.settingsProvider});
+
+  final AppSettingsProvider? settingsProvider;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AppSettingsProvider()),
+        if (settingsProvider != null)
+          ChangeNotifierProvider<AppSettingsProvider>.value(
+            value: settingsProvider!,
+          )
+        else
+          ChangeNotifierProvider(create: (_) => AppSettingsProvider()),
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
       ],
       child: Consumer<AppSettingsProvider>(

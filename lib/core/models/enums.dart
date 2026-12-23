@@ -16,11 +16,14 @@ abstract final class MaNhanDienAI {
   static const String openPalm = 'OPEN_PALM';
   static const String fist = 'FIST';
 
-  // Các cử chỉ mở rộng lấy cảm hứng từ bộ KVSL
+  // Các cử chỉ mở rộng lấy cảm hứng từ bộ KVSL & ngôn ngữ ký hiệu quốc tế
   static const String fourFingers = 'FOUR_FINGERS';
   static const String thumbUp = 'THUMB_UP';
   static const String okSign = 'OK_SIGN';
   static const String letterL = 'LETTER_L';
+  static const String iLoveYou = 'I_LOVE_YOU';
+  static const String callMe = 'CALL_ME';
+  static const String pinkyOnly = 'PINKY_ONLY';
 
   static const List<String> all = [
     oneFinger,
@@ -35,6 +38,9 @@ abstract final class MaNhanDienAI {
     thumbUp,
     okSign,
     letterL,
+    iLoveYou,
+    callMe,
+    pinkyOnly,
   ];
 
   static const List<String> allWithExtended = [

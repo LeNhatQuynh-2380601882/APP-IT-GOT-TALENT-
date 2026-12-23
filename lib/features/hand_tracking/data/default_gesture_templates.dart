@@ -26,6 +26,9 @@ abstract final class DefaultGestureTemplates {
     thumbUp,
     okSign,
     letterL,
+    iLoveYou,
+    callMe,
+    pinkyOnly,
   ];
 
   static final Map<String, GestureTemplate> byId = {
@@ -406,6 +409,129 @@ abstract final class DefaultGestureTemplates {
         minCurl: 0.58,
         weight: 1.0,
         hint: 'Co ngón út xuống',
+      ),
+    },
+  );
+
+  /// I Love You (Ngón cái + ngón trỏ + ngón út duỗi) — Tôi yêu bạn / Rất cảm ơn.
+  static final GestureTemplate iLoveYou = GestureTemplate(
+    maNhanDienAI: MaNhanDienAI.iLoveYou,
+    tenHienThi: 'Ký hiệu Yêu thương (ILY)',
+    moTaNgan: 'Duỗi thẳng ngón cái, ngón trỏ và ngón út; co ngón giữa và áp út.',
+    referenceLandmarks: _buildCanonicalHand(
+      thumbExtended: true,
+      indexExtended: true,
+      middleExtended: false,
+      ringExtended: false,
+      pinkyExtended: true,
+    ),
+    fingerRules: const {
+      FingerType.thumb: FingerCurlRule.extended(
+        maxCurl: 0.36,
+        weight: 1.2,
+        hint: 'Duỗi ngón cái sang ngang',
+      ),
+      FingerType.indexFinger: FingerCurlRule.extended(
+        maxCurl: 0.30,
+        weight: 1.3,
+        hint: 'Duỗi thẳng ngón trỏ lên trên',
+      ),
+      FingerType.middle: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón giữa xuống',
+      ),
+      FingerType.ring: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón áp út xuống',
+      ),
+      FingerType.pinky: FingerCurlRule.extended(
+        maxCurl: 0.32,
+        weight: 1.3,
+        hint: 'Duỗi thẳng ngón út lên trên',
+      ),
+    },
+  );
+
+  /// Gọi điện thoại (Ngón cái + ngón út duỗi) — Hãy gọi điện thoại giúp tôi.
+  static final GestureTemplate callMe = GestureTemplate(
+    maNhanDienAI: MaNhanDienAI.callMe,
+    tenHienThi: 'Gọi điện thoại',
+    moTaNgan: 'Duỗi ngón cái và ngón út, co 3 ngón ở giữa vào lòng bàn tay.',
+    referenceLandmarks: _buildCanonicalHand(
+      thumbExtended: true,
+      indexExtended: false,
+      middleExtended: false,
+      ringExtended: false,
+      pinkyExtended: true,
+    ),
+    fingerRules: const {
+      FingerType.thumb: FingerCurlRule.extended(
+        maxCurl: 0.36,
+        weight: 1.3,
+        hint: 'Duỗi ngón cái sang ngang',
+      ),
+      FingerType.indexFinger: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón trỏ xuống',
+      ),
+      FingerType.middle: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón giữa xuống',
+      ),
+      FingerType.ring: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón áp út xuống',
+      ),
+      FingerType.pinky: FingerCurlRule.extended(
+        maxCurl: 0.32,
+        weight: 1.3,
+        hint: 'Duỗi thẳng ngón út',
+      ),
+    },
+  );
+
+  /// Ngón út / Chữ I (Chỉ ngón út duỗi) — Xin chờ một chút.
+  static final GestureTemplate pinkyOnly = GestureTemplate(
+    maNhanDienAI: MaNhanDienAI.pinkyOnly,
+    tenHienThi: 'Chữ cái I (Ngón út)',
+    moTaNgan: 'Duỗi thẳng duy nhất ngón út lên trên, 4 ngón còn lại khép gọn.',
+    referenceLandmarks: _buildCanonicalHand(
+      thumbExtended: false,
+      indexExtended: false,
+      middleExtended: false,
+      ringExtended: false,
+      pinkyExtended: true,
+    ),
+    fingerRules: const {
+      FingerType.thumb: FingerCurlRule.curled(
+        minCurl: 0.45,
+        weight: 0.8,
+        hint: 'Thu ngón cái vào lòng bàn tay',
+      ),
+      FingerType.indexFinger: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón trỏ xuống',
+      ),
+      FingerType.middle: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón giữa xuống',
+      ),
+      FingerType.ring: FingerCurlRule.curled(
+        minCurl: 0.58,
+        weight: 1.1,
+        hint: 'Co ngón áp út xuống',
+      ),
+      FingerType.pinky: FingerCurlRule.extended(
+        maxCurl: 0.32,
+        weight: 1.5,
+        hint: 'Duỗi thẳng ngón út lên trên',
       ),
     },
   );

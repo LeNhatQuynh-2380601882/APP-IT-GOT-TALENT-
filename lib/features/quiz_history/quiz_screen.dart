@@ -1,19 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/database/database_helper.dart';
 import '../../core/database/seed_data.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/history_provider.dart';
 import '../../core/session/session.dart';
 import '../../core/widgets/responsive_layout.dart';
+import '../dictionary/sign_illustration_widget.dart';
 import '../hand_tracking/data/default_gesture_templates.dart';
 import '../hand_tracking/hand_camera_view.dart';
 import '../hand_tracking/models/gesture_template.dart';
 import '../hand_tracking/models/hand_landmark.dart';
 import '../hand_tracking/models/scoring_result.dart';
-import '../hand_tracking/widgets/template_guide_painter.dart';
 
 enum _PracticeMode { none, cameraPractice, imageQuiz }
 
@@ -42,6 +44,9 @@ class _QuizScreenState extends State<QuizScreen> {
     DefaultGestureTemplates.thumbUp,
     DefaultGestureTemplates.okSign,
     DefaultGestureTemplates.letterL,
+    DefaultGestureTemplates.iLoveYou,
+    DefaultGestureTemplates.callMe,
+    DefaultGestureTemplates.pinkyOnly,
   ];
 
   _PracticeMode _mode = _PracticeMode.none;
@@ -265,6 +270,11 @@ class _QuizScreenState extends State<QuizScreen> {
         );
       }
       await batch.commit(noResult: true);
+      if (mounted) {
+        try {
+          context.read<HistoryProvider>().loadHistory();
+        } catch (_) {}
+      }
     } catch (e) {
       debugPrint('Lưu kết quả luyện tập thất bại: $e');
     }
@@ -322,7 +332,10 @@ class _QuizScreenState extends State<QuizScreen> {
         title: strings.cameraExtTitle,
         subtitle: strings.cameraExtDesc,
         icon: Icons.abc,
-        badgeText: strings.t('4 khuôn mẫu', '4 templates'),
+        badgeText: strings.t(
+          '${_extendedTemplates.length} khuôn mẫu',
+          '${_extendedTemplates.length} templates',
+        ),
         buttonLabel: strings.cameraStartBtn,
         buttonIcon: Icons.videocam,
         onStart: () => _startCameraSession(_extendedTemplates),
@@ -367,6 +380,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Widget _buildImageQuizSession(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     final question = _quizQuestions[_currentIndex];
     final kyHieu = _kyHieuById[question.maKyHieu];
     final template = kyHieu?.maNhanDienAI != null
@@ -386,10 +400,12 @@ class _QuizScreenState extends State<QuizScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Trắc nghiệm (${_currentIndex + 1}/${_quizQuestions.length})'),
+        title: Text(
+          '${strings.t('Trắc nghiệm', 'Quiz')} (${_currentIndex + 1}/${_quizQuestions.length})',
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          tooltip: 'Thoát bài trắc nghiệm',
+          tooltip: strings.t('Thoát bài trắc nghiệm', 'Exit quiz'),
           onPressed: _exitSession,
         ),
         actions: [
@@ -397,7 +413,7 @@ class _QuizScreenState extends State<QuizScreen> {
             child: Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Chip(
-                label: Text('Đúng: $_passedCount'),
+                label: Text('${strings.t('Đúng', 'Correct')}: $_passedCount'),
                 avatar: const Icon(Icons.check_circle, size: 18),
               ),
             ),
@@ -452,8 +468,11 @@ class _QuizScreenState extends State<QuizScreen> {
                 children: [
                   Text(
                     isCorrect
-                        ? 'Chính xác!'
-                        : 'Chưa đúng — Đáp án đúng là ${question.dapAnDung}.',
+                        ? strings.correct
+                        : strings.t(
+                            'Chưa đúng — Đáp án đúng là ${question.dapAnDung}.',
+                            'Incorrect — The correct answer is ${question.dapAnDung}.',
+                          ),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: isCorrect
@@ -486,8 +505,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 ),
                 label: Text(
                   _currentIndex + 1 >= _quizQuestions.length
-                      ? 'Xem kết quả'
-                      : 'Câu tiếp theo',
+                      ? strings.viewResult
+                      : strings.nextQuestion,
                 ),
               ),
             ),
@@ -500,13 +519,22 @@ class _QuizScreenState extends State<QuizScreen> {
   Widget _buildCameraPracticeSession(BuildContext context) {
     final template = _cameraSession[_currentIndex];
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
+    final isPassing = _liveScore?.isPassing ?? false;
+    final hint = _liveScore?.primaryHint ??
+        strings.t(
+          'Đưa bàn tay vào khung và khớp theo bóng khuôn mẫu',
+          'Place your hand inside the frame to match the outline',
+        );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Thực hành (${_currentIndex + 1}/${_cameraSession.length})'),
+        title: Text(
+          '${strings.t('Thực hành', 'Practice')} (${_currentIndex + 1}/${_cameraSession.length})',
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          tooltip: 'Thoát phiên luyện tập',
+          tooltip: strings.t('Thoát phiên luyện tập', 'Exit practice session'),
           onPressed: _exitSession,
         ),
         actions: [
@@ -514,7 +542,7 @@ class _QuizScreenState extends State<QuizScreen> {
             child: Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Chip(
-                label: Text('Đạt: $_passedCount'),
+                label: Text('${strings.t('Đạt', 'Passed')}: $_passedCount'),
                 avatar: const Icon(Icons.check_circle, size: 18),
               ),
             ),
@@ -523,45 +551,106 @@ class _QuizScreenState extends State<QuizScreen> {
       ),
       body: Column(
         children: [
-          if (_showingSuccessBanner)
-            Container(
-              width: double.infinity,
-              color: const Color(0xFF16A34A),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-              child: Text(
-                'Chính xác! (${_liveScore?.percentage ?? 100}%) — Chuyển sang cử chỉ tiếp theo...',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+          // Thẻ thông tin cử chỉ cần làm (cố định trên đầu, không che camera)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            color: _showingSuccessBanner
+                ? const Color(0xFF16A34A)
+                : theme.colorScheme.surfaceContainerLow,
+            child: _showingSuccessBanner
+                ? Text(
+                    strings.t(
+                      'Chính xác! (${_liveScore?.percentage ?? 100}%) — Chuyển sang cử chỉ tiếp theo...',
+                      'Correct! (${_liveScore?.percentage ?? 100}%) — Moving to next gesture...',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${strings.t('Khuôn mẫu', 'Target')}: ${template.tenHienThi}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        template.moTaNgan,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+          ),
+          // Khung Camera duy nhất, cố định Key để không bao giờ khởi tạo lặp khi chuyển câu
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
               child: HandCameraView(
+                key: const ValueKey('practice_hand_camera'),
                 targetTemplate: template,
+                compactOverlay: true,
                 onGestureDetected: (_) {},
                 onScoreChanged: _onScoreChanged,
                 onTemplatePassed: _onTemplatePassed,
               ),
             ),
           ),
+          // Thanh gợi ý chỉnh ngón tay gọn rõ bên dưới camera
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: isPassing
+                    ? const Color(0xFFDCFCE7)
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isPassing ? Icons.check_circle : Icons.tips_and_updates,
+                    size: 18,
+                    color: isPassing
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD97706),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           _buildFingerStatusStrip(theme),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _showingSuccessBanner ? null : _skipCurrentCamera,
-                    icon: const Icon(Icons.skip_next),
-                    label: const Text('Bỏ qua'),
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showingSuccessBanner ? null : _skipCurrentCamera,
+                icon: const Icon(Icons.skip_next),
+                label: Text(strings.skip),
+              ),
             ),
           ),
         ],
@@ -593,9 +682,12 @@ class _QuizScreenState extends State<QuizScreen> {
     final avgScore = total > 0 ? (_bestScoreSum / total).round() : 0;
     final percent = total > 0 ? ((_passedCount / total) * 100).round() : 0;
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kết quả luyện tập')),
+      appBar: AppBar(
+        title: Text(strings.t('Kết quả luyện tập', 'Practice Results')),
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -610,8 +702,14 @@ class _QuizScreenState extends State<QuizScreen> {
               const SizedBox(height: 16),
               Text(
                 isQuiz
-                    ? 'Hoàn thành bài trắc nghiệm!'
-                    : 'Hoàn thành phiên luyện tập!',
+                    ? strings.t(
+                        'Hoàn thành bài trắc nghiệm!',
+                        'Quiz Completed!',
+                      )
+                    : strings.t(
+                        'Hoàn thành phiên luyện tập!',
+                        'Practice Session Completed!',
+                      ),
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -620,9 +718,16 @@ class _QuizScreenState extends State<QuizScreen> {
               const SizedBox(height: 12),
               Text(
                 isQuiz
-                    ? 'Số câu trả lời đúng: $_passedCount / $total ($percent%)'
-                    : 'Số cử chỉ đạt chuẩn: $_passedCount / $total\n'
-                        'Độ khớp khuôn trung bình: $avgScore%',
+                    ? strings.t(
+                        'Số câu trả lời đúng: $_passedCount / $total ($percent%)',
+                        'Correct answers: $_passedCount / $total ($percent%)',
+                      )
+                    : strings.t(
+                        'Số cử chỉ đạt chuẩn: $_passedCount / $total\n'
+                            'Độ khớp khuôn trung bình: $avgScore%',
+                        'Passed gestures: $_passedCount / $total\n'
+                            'Average template match: $avgScore%',
+                      ),
                 style: theme.textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
@@ -638,12 +743,12 @@ class _QuizScreenState extends State<QuizScreen> {
                   }
                 },
                 icon: const Icon(Icons.replay),
-                label: const Text('Luyện tập lại'),
+                label: Text(strings.practiceAgain),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: _exitSession,
-                child: const Text('Chọn chế độ khác'),
+                child: Text(strings.chooseAnotherMode),
               ),
             ],
           ),
@@ -668,7 +773,6 @@ class _QuizVisualCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
       height: 180,
       width: double.infinity,
@@ -680,19 +784,12 @@ class _QuizVisualCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (template != null)
-            CustomPaint(
-              painter: TemplateGuidePainter(template: template!),
-            )
-          else if (kyHieu?.urlHinhMinhHoa != null)
-            Image.asset(
-              kyHieu!.urlHinhMinhHoa!,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => _fallbackVisual(theme),
-            )
-          else
-            _fallbackVisual(theme),
-          if (kyHieu != null && revealName)
+          SignIllustrationWidget(
+            kyHieu: kyHieu,
+            template: template,
+            revealTitle: revealName,
+          ),
+          if (kyHieu != null && revealName && template != null)
             Positioned(
               left: 12,
               bottom: 10,
@@ -712,32 +809,6 @@ class _QuizVisualCard extends StatelessWidget {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fallbackVisual(ThemeData theme) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.sign_language,
-            size: 56,
-            color: theme.colorScheme.primaryContainer,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            revealName
-                ? kyHieu?.tenKyHieu ?? 'Ký hiệu minh họa'
-                : 'Ký hiệu minh họa',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ],
       ),
     );

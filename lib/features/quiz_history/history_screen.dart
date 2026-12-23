@@ -16,8 +16,10 @@ class HistoryScreen extends StatefulWidget {
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
+class _HistoryScreenState extends State<HistoryScreen>
+    with SingleTickerProviderStateMixin {
   HistoryProvider? _localFallbackProvider;
+  late final TabController _tabController = TabController(length: 2, vsync: this);
 
   HistoryProvider _resolveProvider(BuildContext context, {bool listen = true}) {
     try {
@@ -40,6 +42,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   void dispose() {
+    _tabController.dispose();
     _localFallbackProvider?.dispose();
     super.dispose();
   }
@@ -57,56 +60,60 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final strings = AppStrings.of(context);
     final provider = _resolveProvider(context);
 
-    return ListenableBuilder(
-      listenable: provider,
-      builder: (context, _) {
-        return DefaultTabController(
-          length: 2,
-          child: Scaffold(
-            appBar: AppBar(
-              title: Text(strings.historyTitle),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: strings.retry,
-                  onPressed: provider.loadHistory,
-                ),
-                const QuickSettingsActions(),
-              ],
-              bottom: TabBar(
-                tabs: [
-                  Tab(
-                    icon: const Icon(Icons.record_voice_over),
-                    text: strings.navCommunication,
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.emoji_events),
-                    text: strings.navPractice,
-                  ),
+    Widget buildBody() {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(strings.historyTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: strings.retry,
+              onPressed: provider.loadHistory,
+            ),
+            const QuickSettingsActions(),
+          ],
+          bottom: TabBar(
+            controller: _tabController,
+            tabs: [
+              Tab(
+                icon: const Icon(Icons.record_voice_over),
+                text: strings.navCommunication,
+              ),
+              Tab(
+                icon: const Icon(Icons.emoji_events),
+                text: strings.navPractice,
+              ),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            if (provider.errorMessage != null)
+              ErrorRetryBanner(
+                message: provider.errorMessage!,
+                onRetry: provider.loadHistory,
+              ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildCommunicationTab(context, provider, strings),
+                  _buildPracticeTab(context, provider, strings),
                 ],
               ),
             ),
-            body: Column(
-              children: [
-                if (provider.errorMessage != null)
-                  ErrorRetryBanner(
-                    message: provider.errorMessage!,
-                    onRetry: provider.loadHistory,
-                  ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _buildCommunicationTab(context, provider, strings),
-                      _buildPracticeTab(context, provider, strings),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+          ],
+        ),
+      );
+    }
+
+    if (_localFallbackProvider != null) {
+      return ListenableBuilder(
+        listenable: _localFallbackProvider!,
+        builder: (context, _) => buildBody(),
+      );
+    }
+    return buildBody();
   }
 
   Widget _buildCommunicationTab(
@@ -258,6 +265,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     }
 
+    final topicAcc = provider.accuracyByTopic;
+
     return RefreshIndicator(
       onRefresh: provider.loadHistory,
       child: Center(
@@ -265,62 +274,199 @@ class _HistoryScreenState extends State<HistoryScreen> {
           constraints: BoxConstraints(
             maxWidth: isTablet ? 860 : double.infinity,
           ),
-          child: ListView.separated(
+          child: ListView(
             padding: const EdgeInsets.all(16),
-            itemCount: provider.practiceLogs.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final item = provider.practiceLogs[index];
-              final percent = item.tongSoCau > 0
-                  ? ((item.soCauDung / item.tongSoCau) * 100).round()
-                  : 0;
-              final topicName =
-                  provider.topicNames[item.maChuDe] ?? 'Chủ đề #${item.maChuDe}';
-              final passed = percent >= 80;
-
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: passed
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFFEF3C7),
-                    child: Icon(
-                      passed ? Icons.emoji_events : Icons.school,
-                      color: passed
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFFD97706),
-                    ),
-                  ),
-                  title: Text(
-                    topicName,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '${item.soCauDung}/${item.tongSoCau} • '
-                      '${_formatDateTime(item.thoiGianHoanThanh)}',
-                    ),
-                  ),
-                  trailing: Chip(
-                    label: Text(
-                      '$percent%',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+            children: [
+              // --- Dashboard thống kê tiến độ & Streak ---
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.t('Tổng quan tiến độ', 'Progress Overview'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    backgroundColor: passed
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFFEF3C7),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatBadge(
+                              icon: Icons.local_fire_department,
+                              iconColor: const Color(0xFFEA580C),
+                              value: '${provider.currentStreakDays}',
+                              label: strings.t('Ngày liên tiếp', 'Day Streak'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StatBadge(
+                              icon: Icons.track_changes,
+                              iconColor: const Color(0xFF16A34A),
+                              value: '${provider.averageAccuracyPercent}%',
+                              label: strings.t('Độ chính xác', 'Accuracy'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StatBadge(
+                              icon: Icons.emoji_events,
+                              iconColor: theme.colorScheme.primary,
+                              value: '${provider.totalPracticeSessions}',
+                              label: strings.t('Phiên luyện', 'Sessions'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (topicAcc.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        const Divider(height: 1),
+                        const SizedBox(height: 12),
+                        for (final entry in topicAcc.entries) ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  provider.topicNames[entry.key] ??
+                                      'Chủ đề #${entry.key}',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Text(
+                                '${(entry.value * 100).round()}%',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(
+                            value: entry.value.clamp(0.0, 1.0),
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                    ],
                   ),
                 ),
-              );
-            },
+              ),
+              const SizedBox(height: 12),
+              for (final item in provider.practiceLogs) ...[
+                _buildPracticeLogCard(theme, provider, item),
+                const SizedBox(height: 10),
+              ],
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPracticeLogCard(
+    ThemeData theme,
+    HistoryProvider provider,
+    dynamic item,
+  ) {
+    final percent = item.tongSoCau > 0
+        ? ((item.soCauDung / item.tongSoCau) * 100).round()
+        : 0;
+    final topicName =
+        provider.topicNames[item.maChuDe] ?? 'Chủ đề #${item.maChuDe}';
+    final passed = percent >= 80;
+
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: passed
+              ? const Color(0xFFDCFCE7)
+              : const Color(0xFFFEF3C7),
+          child: Icon(
+            passed ? Icons.emoji_events : Icons.school,
+            color: passed
+                ? const Color(0xFF16A34A)
+                : const Color(0xFFD97706),
+          ),
+        ),
+        title: Text(
+          topicName,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '${item.soCauDung}/${item.tongSoCau} • '
+            '${_formatDateTime(item.thoiGianHoanThanh)}',
+          ),
+        ),
+        trailing: Chip(
+          label: Text(
+            '$percent%',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
+          ),
+          backgroundColor: passed
+              ? const Color(0xFFDCFCE7)
+              : const Color(0xFFFEF3C7),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatBadge extends StatelessWidget {
+  const _StatBadge({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: iconColor, size: 22),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }

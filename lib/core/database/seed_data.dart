@@ -282,6 +282,36 @@ abstract final class SeedData {
           'lại khép gọn.',
       urlHinhMinhHoa: 'assets/images/letter_v.png',
     ),
+    KyHieu(
+      maKyHieu: 26,
+      maChuDe: 1,
+      maNhanDienAI: MaNhanDienAI.iLoveYou,
+      tenKyHieu: 'Ký hiệu Yêu thương (ILY)',
+      yNghiaMacDinh: 'Tôi yêu bạn, cảm ơn rất nhiều',
+      giaiThichTamLy: 'Ký hiệu quốc tế kết hợp 3 chữ cái I-L-Y thể hiện sự '
+          'trân trọng và yêu thương trong cộng đồng người khiếm thính.',
+      urlHinhMinhHoa: 'assets/images/i_love_you.png',
+    ),
+    KyHieu(
+      maKyHieu: 27,
+      maChuDe: 2,
+      maNhanDienAI: MaNhanDienAI.callMe,
+      tenKyHieu: 'Gọi điện thoại',
+      yNghiaMacDinh: 'Hãy gọi điện thoại giúp tôi',
+      giaiThichTamLy: 'Mô phỏng hình chiếc điện thoại bằng ngón cái và ngón út, '
+          'dễ hiểu ngay lập tức trong tình huống cần liên hệ người thân.',
+      urlHinhMinhHoa: 'assets/images/call_me.png',
+    ),
+    KyHieu(
+      maKyHieu: 28,
+      maChuDe: 4,
+      maNhanDienAI: MaNhanDienAI.pinkyOnly,
+      tenKyHieu: 'Chữ cái I (Ngón út)',
+      yNghiaMacDinh: 'Chữ I — Xin chờ một chút',
+      giaiThichTamLy: 'Chữ cái I trong bảng chữ cái ký hiệu, cũng có thể dùng '
+          'để ra hiệu chờ trong giây lát.',
+      urlHinhMinhHoa: 'assets/images/letter_i.png',
+    ),
   ];
 
   static const List<BuocThucHien> buocThucHien = [

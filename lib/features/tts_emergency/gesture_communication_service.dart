@@ -171,6 +171,59 @@ class GestureCommunicationService {
     );
   }
 
+  /// Phát câu thoại nhanh hoặc câu ghép từ chuỗi cử chỉ, đồng thời lưu vào lịch sử.
+  Future<GestureOutcome> speakCustomPhrase(
+    String text, {
+    bool isSos = false,
+    String languageCode = 'vi-VN',
+  }) async {
+    final clean = text.trim();
+    final bayGio = _clock();
+    final maNguoiDung = Session.instance.currentUserId;
+    final speechRate = Session.instance.currentUser?.tocDoDocTTS ?? 0.5;
+
+    if (isSos) {
+      await _emergency.trigger();
+    }
+    await _tts.speak(
+      clean,
+      speechRate: speechRate,
+      languageCode: languageCode,
+    );
+
+    await _persistHistory(
+      LichSuGiaoTiep(
+        maNguoiDung: maNguoiDung,
+        maKyHieu: null,
+        noiDungDaPhat: clean,
+        daKichHoatSOS: isSos,
+        thoiGianPhat: bayGio,
+      ),
+    );
+
+    return GestureOutcome(
+      cauThoai: clean,
+      daKichHoatSOS: isSos,
+      thoiGian: bayGio,
+    );
+  }
+
+  /// Lưu lời nói nghe được từ người đối diện (giao tiếp 2 chiều STT) vào lịch sử.
+  Future<void> logIncomingMessage(String text, {bool isEnglish = false}) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    final prefix = isEnglish ? '[Heard] ' : '[Nghe] ';
+    await _persistHistory(
+      LichSuGiaoTiep(
+        maNguoiDung: Session.instance.currentUserId,
+        maKyHieu: null,
+        noiDungDaPhat: '$prefix$clean',
+        daKichHoatSOS: false,
+        thoiGianPhat: _clock(),
+      ),
+    );
+  }
+
   /// Tắt còi báo động, dừng rung và dừng giọng đọc.
   Future<void> stopSos() async {
     await _emergency.stop();

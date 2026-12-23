@@ -32,6 +32,7 @@ class HandCameraView extends StatefulWidget {
     this.onTemplatePassed,
     this.holdDuration = const Duration(milliseconds: 1200),
     this.enableSimulatorFallback = true,
+    this.compactOverlay = false,
   });
 
   final GestureDetectedCallback onGestureDetected;
@@ -50,6 +51,9 @@ class HandCameraView extends StatefulWidget {
 
   /// Hiện thanh mô phỏng cử chỉ 21 khớp khi chưa có camera thật / model native (hữu ích khi test).
   final bool enableSimulatorFallback;
+
+  /// Khi true, chỉ hiện badge % gọn trên camera (tiêu đề và gợi ý hiển thị bên ngoài camera).
+  final bool compactOverlay;
 
   @override
   State<HandCameraView> createState() => _HandCameraViewState();
@@ -94,10 +98,8 @@ class _HandCameraViewState extends State<HandCameraView>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.targetTemplate?.maNhanDienAI !=
         widget.targetTemplate?.maNhanDienAI) {
+      // Chỉ đặt lại biến trạng thái cục bộ (tuyệt đối không gọi setState / callback cha trong didUpdateWidget).
       _resetTemplateProgress();
-      if (_currentLandmarks.length >= HandLandmarkIndex.count) {
-        _onLandmarksUpdated(_currentLandmarks);
-      }
     }
   }
 
@@ -368,6 +370,7 @@ class _HandCameraViewState extends State<HandCameraView>
                     scoreResult: _currentScore,
                     holdProgress: _holdProgress,
                     topPredictions: _topPredictions,
+                    compactHeader: widget.compactOverlay,
                   ),
                   _buildTopControls(),
                 ],
@@ -428,28 +431,34 @@ class _HandCameraViewState extends State<HandCameraView>
 
     if (_initializing) {
       return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: Color(0xFF38BDF8)),
-            SizedBox(height: 12),
-            Text(
-              'Đang khởi động camera nhận diện 21 khớp...',
-              style: TextStyle(color: Colors.white70),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: Color(0xFF38BDF8)),
+                SizedBox(height: 10),
+                Text(
+                  'Đang khởi động camera nhận diện 21 khớp...',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.pan_tool_alt, size: 48, color: Color(0xFF38BDF8)),
-            const SizedBox(height: 10),
+            const Icon(Icons.pan_tool_alt, size: 42, color: Color(0xFF38BDF8)),
+            const SizedBox(height: 8),
             Text(
               _cameraError ?? 'Chế độ mô phỏng khung xương 21 khớp',
               textAlign: TextAlign.center,
@@ -472,7 +481,7 @@ class _HandCameraViewState extends State<HandCameraView>
   Widget _buildTopControls() {
     return Positioned(
       right: 8,
-      bottom: 8,
+      top: 8,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -480,7 +489,7 @@ class _HandCameraViewState extends State<HandCameraView>
             IconButton.filledTonal(
               tooltip: 'Đổi camera trước/sau',
               onPressed: _switchCamera,
-              icon: const Icon(Icons.cameraswitch),
+              icon: const Icon(Icons.cameraswitch, size: 20),
             ),
           if (widget.enableSimulatorFallback) ...[
             const SizedBox(width: 6),
@@ -492,6 +501,7 @@ class _HandCameraViewState extends State<HandCameraView>
                   setState(() => _showSimulatorBar = !_showSimulatorBar),
               icon: Icon(
                 _showSimulatorBar ? Icons.keyboard_arrow_down : Icons.tune,
+                size: 20,
               ),
             ),
           ],
@@ -503,36 +513,30 @@ class _HandCameraViewState extends State<HandCameraView>
   Widget _buildSimulatorPanel(BuildContext context) {
     final codes = widget.targetTemplate != null
         ? {
-            ...MaNhanDienAI.all,
             widget.targetTemplate!.maNhanDienAI,
+            ...MaNhanDienAI.all,
           }.toList()
         : MaNhanDienAI.all;
 
     return Container(
       width: double.infinity,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Mô phỏng cử chỉ 21 khớp (dùng khi kiểm thử không có camera/model):',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final ma in codes)
-                OutlinedButton(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final ma in codes)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(ma, style: const TextStyle(fontSize: 12)),
                   onPressed: () => _simulateGesture(ma),
-                  child: Text(ma),
                 ),
-            ],
-          ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }

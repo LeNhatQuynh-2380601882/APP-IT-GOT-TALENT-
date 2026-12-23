@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/app_settings_provider.dart';
 import '../../core/session/session.dart';
 import '../../core/widgets/responsive_layout.dart';
 import '../hand_tracking/data/default_gesture_templates.dart';
-import '../hand_tracking/widgets/template_guide_painter.dart';
+import '../hand_tracking/hand_camera_view.dart';
+import '../hand_tracking/models/gesture_template.dart';
+import '../hand_tracking/models/scoring_result.dart';
 import '../tts_emergency/tts_service.dart';
+import 'sign_illustration_widget.dart';
 
 /// Màn hình thứ 6: Chi tiết ký hiệu trong Từ điển.
 class SignDetailScreen extends StatefulWidget {
@@ -30,10 +35,17 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
 
   Future<void> _speakSample() async {
     setState(() => _speaking = true);
+    String languageCode = 'vi-VN';
+    try {
+      if (context.read<AppSettingsProvider>().isEnglish) {
+        languageCode = 'en-US';
+      }
+    } catch (_) {}
     try {
       await TtsService.instance.speak(
         widget.kyHieu.yNghiaMacDinh,
         speechRate: Session.instance.currentUser?.tocDoDocTTS ?? 0.5,
+        languageCode: languageCode,
       );
     } catch (e) {
       debugPrint('Phát âm mẫu thất bại: $e');
@@ -59,15 +71,10 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
-      child: template != null
-          ? CustomPaint(painter: TemplateGuidePainter(template: template))
-          : (widget.kyHieu.urlHinhMinhHoa != null
-              ? Image.asset(
-                  widget.kyHieu.urlHinhMinhHoa!,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => _placeholderIcon(theme),
-                )
-              : _placeholderIcon(theme)),
+      child: SignIllustrationWidget(
+        kyHieu: widget.kyHieu,
+        template: template,
+      ),
     );
 
     final details = Column(
@@ -120,6 +127,31 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
             label: Text(strings.dictSpeakSample),
           ),
         ),
+        if (template != null) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => _SingleSignPracticePage(
+                      kyHieu: widget.kyHieu,
+                      template: template,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.videocam),
+              label: Text(
+                strings.t(
+                  'Thực hành cử chỉ này với Camera',
+                  'Practice this gesture with Camera',
+                ),
+              ),
+            ),
+          ),
+        ],
         if (widget.kyHieu.giaiThichTamLy != null &&
             widget.kyHieu.giaiThichTamLy!.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -195,13 +227,76 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       ),
     );
   }
+}
 
-  Widget _placeholderIcon(ThemeData theme) {
-    return Center(
-      child: Icon(
-        Icons.sign_language,
-        size: 64,
-        color: theme.colorScheme.primaryContainer,
+class _SingleSignPracticePage extends StatefulWidget {
+  const _SingleSignPracticePage({
+    required this.kyHieu,
+    required this.template,
+  });
+
+  final KyHieu kyHieu;
+  final GestureTemplate template;
+
+  @override
+  State<_SingleSignPracticePage> createState() =>
+      _SingleSignPracticePageState();
+}
+
+class _SingleSignPracticePageState extends State<_SingleSignPracticePage> {
+  TemplateScoreResult? _score;
+  bool _passed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '${strings.t('Thực hành', 'Practice')}: ${widget.kyHieu.tenKyHieu}',
+        ),
+      ),
+      body: Column(
+        children: [
+          if (_passed)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFF16A34A),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Text(
+                strings.t(
+                  'Tuyệt vời! Bạn đã thực hiện đúng cử chỉ (${_score?.percentage ?? 100}%).',
+                  'Great job! You matched the gesture (${_score?.percentage ?? 100}%).',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: HandCameraView(
+                targetTemplate: widget.template,
+                onGestureDetected: (_) {},
+                onScoreChanged: (res) {
+                  if (mounted) setState(() => _score = res);
+                },
+                onTemplatePassed: (res) {
+                  if (mounted) {
+                    setState(() {
+                      _score = res;
+                      _passed = true;
+                    });
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

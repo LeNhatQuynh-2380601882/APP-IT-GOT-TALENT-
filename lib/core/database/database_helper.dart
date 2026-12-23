@@ -12,6 +12,7 @@ abstract final class TenBang {
   static const String lichSuGiaoTiep = 'LICH_SU_GIAO_TIEP';
   static const String cauHoiQuiz = 'CAU_HOI_QUIZ';
   static const String ketQuaLuyenTap = 'KET_QUA_LUYEN_TAP';
+  static const String caiDatUngDung = 'CAI_DAT_UNG_DUNG';
 }
 
 class DatabaseHelper {
@@ -20,7 +21,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'handspeak.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _db;
 
@@ -35,6 +36,7 @@ class DatabaseHelper {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -44,13 +46,53 @@ class DatabaseHelper {
     }
   }
 
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(_createSettingsTableSql);
+    }
+  }
+
+  Future<String?> getSetting(String key) async {
+    final db = await database;
+    final rows = await db.query(
+      TenBang.caiDatUngDung,
+      columns: ['GiaTri'],
+      where: 'Khoa = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['GiaTri'] as String?;
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    final db = await database;
+    await db.insert(
+      TenBang.caiDatUngDung,
+      {'Khoa': key, 'GiaTri': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   Future<void> seedInitialData() async {
     final db = await database;
     final soChuDe = Sqflite.firstIntValue(
           await db.rawQuery('SELECT COUNT(*) FROM ${TenBang.chuDe}'),
         ) ??
         0;
-    if (soChuDe > 0) return;
+    if (soChuDe > 0) {
+      // Bảo đảm các ký hiệu AI mới bổ sung được đồng bộ vào CSDL cũ mà không ghi đè.
+      final syncBatch = db.batch();
+      for (final item in SeedData.kyHieu) {
+        syncBatch.insert(
+          TenBang.kyHieu,
+          item.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await syncBatch.commit(noResult: true);
+      return;
+    }
 
     final batch = db.batch();
     for (final item in SeedData.nguoiDung) {
@@ -70,6 +112,12 @@ class DatabaseHelper {
     }
     await batch.commit(noResult: true);
   }
+
+  static const String _createSettingsTableSql = '''
+CREATE TABLE IF NOT EXISTS ${TenBang.caiDatUngDung} (
+  Khoa TEXT PRIMARY KEY,
+  GiaTri TEXT NOT NULL
+)''';
 
   static const List<String> _createStatements = [
     '''
@@ -148,5 +196,6 @@ CREATE TABLE ${TenBang.ketQuaLuyenTap} (
   SoCauDung INTEGER NOT NULL,
   ThoiGianHoanThanh TEXT NOT NULL
 )''',
+    _createSettingsTableSql,
   ];
 }

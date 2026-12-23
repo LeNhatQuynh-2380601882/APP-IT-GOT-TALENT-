@@ -25,6 +25,62 @@ class HistoryProvider extends ChangeNotifier {
   List<KetQuaLuyenTap> get practiceLogs => _practiceLogs;
   Map<int, String> get topicNames => _topicNames;
 
+  /// Tổng số phiên luyện tập đã hoàn thành.
+  int get totalPracticeSessions => _practiceLogs.length;
+
+  /// Độ chính xác trung bình (0–100%) trên toàn bộ câu hỏi đã luyện.
+  int get averageAccuracyPercent {
+    var totalQ = 0;
+    var totalCorrect = 0;
+    for (final log in _practiceLogs) {
+      totalQ += log.tongSoCau;
+      totalCorrect += log.soCauDung;
+    }
+    if (totalQ == 0) return 0;
+    return ((totalCorrect / totalQ) * 100).round();
+  }
+
+  /// Tỷ lệ chính xác (0.0–1.0) theo từng chủ đề (`MaChuDe`).
+  Map<int, double> get accuracyByTopic {
+    final totalMap = <int, int>{};
+    final correctMap = <int, int>{};
+    for (final log in _practiceLogs) {
+      totalMap[log.maChuDe] = (totalMap[log.maChuDe] ?? 0) + log.tongSoCau;
+      correctMap[log.maChuDe] = (correctMap[log.maChuDe] ?? 0) + log.soCauDung;
+    }
+    return {
+      for (final entry in totalMap.entries)
+        if (entry.value > 0)
+          entry.key: (correctMap[entry.key] ?? 0) / entry.value,
+    };
+  }
+
+  /// Chuỗi ngày hoạt động liên tiếp (Streak) tính từ hôm nay hoặc hôm qua.
+  int get currentStreakDays => computeStreakDays([
+        for (final p in _practiceLogs) p.thoiGianHoanThanh,
+        for (final c in _commLogs) c.thoiGianPhat,
+      ]);
+
+  /// Tính chuỗi ngày liên tiếp từ danh sách mốc thời gian (thuần logic, dễ test).
+  static int computeStreakDays(List<DateTime> timestamps, {DateTime? now}) {
+    if (timestamps.isEmpty) return 0;
+    final ref = now ?? DateTime.now();
+    DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+    final activeDays = timestamps.map(dayOnly).toSet();
+    final today = dayOnly(ref);
+    var cursor = activeDays.contains(today)
+        ? today
+        : today.subtract(const Duration(days: 1));
+
+    var streak = 0;
+    while (activeDays.contains(cursor)) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
   Future<void> setSosOnly(bool value) async {
     if (_sosOnly == value) return;
     _sosOnly = value;

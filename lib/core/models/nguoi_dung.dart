@@ -31,6 +31,26 @@ class NguoiDung {
     );
   }
 
+  NguoiDung copyWith({
+    int? maNguoiDung,
+    String? hoTen,
+    String? email,
+    String? matKhauHash,
+    String? vaiTro,
+    double? tocDoDocTTS,
+    DateTime? ngayTao,
+  }) {
+    return NguoiDung(
+      maNguoiDung: maNguoiDung ?? this.maNguoiDung,
+      hoTen: hoTen ?? this.hoTen,
+      email: email ?? this.email,
+      matKhauHash: matKhauHash ?? this.matKhauHash,
+      vaiTro: vaiTro ?? this.vaiTro,
+      tocDoDocTTS: tocDoDocTTS ?? this.tocDoDocTTS,
+      ngayTao: ngayTao ?? this.ngayTao,
+    );
+  }
+
   Map<String, Object?> toMap() {
     return {
       if (maNguoiDung != null) 'MaNguoiDung': maNguoiDung,
