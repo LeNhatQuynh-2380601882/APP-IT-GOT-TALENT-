@@ -10,7 +10,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HandCameraView(onGestureDetected: (ma) => nhanDuoc = ma),
+          body: HandCameraView(
+            onGestureDetected: (ma) => nhanDuoc = ma,
+            enableSimulatorFallback: true,
+          ),
         ),
       ),
     );

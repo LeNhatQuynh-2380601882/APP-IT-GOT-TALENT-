@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handspeak_mobile_app/core/database/seed_data.dart';
 import 'package:handspeak_mobile_app/core/models/models.dart';
+import 'package:handspeak_mobile_app/features/hand_tracking/hand_camera_view.dart';
 import 'package:handspeak_mobile_app/features/tts_emergency/communication_screen.dart';
 import 'package:handspeak_mobile_app/features/tts_emergency/emergency_service.dart';
 import 'package:handspeak_mobile_app/features/tts_emergency/gesture_communication_service.dart';
@@ -150,7 +151,8 @@ void main() {
   });
 
   group('CommunicationScreen widget', () {
-    testWidgets('bấm SOS khẩn cấp bật cảnh báo và bấm Tắt báo động SOS để dừng',
+    testWidgets(
+        'không hiện nút SOS khẩn cấp sẵn; chỉ hiện Tắt báo động SOS khi cử chỉ tay kích hoạt SOS',
         (tester) async {
       final tts = _FakeTtsService();
       final sos = _FakeEmergencyService();
@@ -167,8 +169,13 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('SOS khẩn cấp'), findsOneWidget);
-      await tester.tap(find.text('SOS khẩn cấp'));
+      // Nút SOS khẩn cấp không còn hiển thị cố định trên giao diện
+      expect(find.text('SOS khẩn cấp'), findsNothing);
+      expect(find.text('Tắt báo động SOS'), findsNothing);
+
+      // Giả lập nhận diện cử chỉ tay FIST -> bật cảnh báo SOS
+      final camera = tester.widget<HandCameraView>(find.byType(HandCameraView));
+      camera.onGestureDetected(MaNhanDienAI.fist);
       await tester.pump();
 
       expect(sos.triggerCount, 1);
@@ -179,7 +186,6 @@ void main() {
 
       expect(sos.stopCount, greaterThanOrEqualTo(1));
       expect(find.text('Tắt báo động SOS'), findsNothing);
-      expect(find.text('Đọc lại'), findsOneWidget);
     });
   });
 }

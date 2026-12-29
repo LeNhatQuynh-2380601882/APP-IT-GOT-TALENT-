@@ -114,6 +114,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // 1. Mở Câu thoại nhanh và chọn câu
+      await tester.ensureVisible(find.text('Câu nhanh'));
       await tester.tap(find.text('Câu nhanh'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

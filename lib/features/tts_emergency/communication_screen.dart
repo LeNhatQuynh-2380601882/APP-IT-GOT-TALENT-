@@ -151,33 +151,6 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
     _refreshHistoryIfAvailable();
   }
 
-  Future<void> _triggerQuickSos() async {
-    setState(() {
-      _dangXuLy = true;
-      _loi = null;
-    });
-    try {
-      final ketQua = await _service.triggerManualSos(
-        languageCode: _currentLanguageCode(),
-      );
-      if (!mounted) return;
-      HapticFeedback.heavyImpact();
-      setState(() {
-        _cauThoai = ketQua.cauThoai;
-        _laSOS = true;
-      });
-      _refreshHistoryIfAvailable();
-    } catch (e) {
-      debugPrint('Lỗi kích hoạt SOS nhanh: $e');
-      if (!mounted) return;
-      setState(() => _loi = AppStrings.read(context).commError);
-    } finally {
-      if (mounted) {
-        setState(() => _dangXuLy = false);
-      }
-    }
-  }
-
   Future<void> _stopSos() async {
     await _service.stopSos();
     if (!mounted) return;
@@ -204,7 +177,10 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
     final mauChu = _laSOS ? scheme.onErrorContainer : scheme.onPrimaryContainer;
     final isTablet = isTabletLayout(context);
 
-    final cameraWidget = HandCameraView(onGestureDetected: _onGestureDetected);
+    final cameraWidget = HandCameraView(
+      onGestureDetected: _onGestureDetected,
+      borderRadius: 0,
+    );
     final speechPanel = _buildSpeechPanel(
       context,
       strings: strings,
@@ -233,8 +209,8 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
       body: isTablet
           ? Row(
               children: [
-                Expanded(flex: 3, child: cameraWidget),
-                Expanded(flex: 2, child: speechPanel),
+                Expanded(flex: 7, child: cameraWidget),
+                Expanded(flex: 3, child: speechPanel),
               ],
             )
           : Column(
@@ -391,18 +367,17 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
               const SizedBox(height: 6),
             ],
 
-            // Khung hiển thị câu thoại rõ ràng, không đè lên nút
+            // Khung hiển thị câu thoại gọn rõ + nút Đọc lại tích hợp chung 1 hàng để nhường tối đa không gian cho Camera
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: Theme.of(context)
                     .colorScheme
                     .surface
-                    .withValues(alpha: 0.45),
+                    .withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (_dangXuLy) ...[
                     const SizedBox(
@@ -410,7 +385,7 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2.2),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                   ],
                   Expanded(
                     child: Text(
@@ -418,12 +393,20 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: mauChu,
                             fontWeight: FontWeight.bold,
                           ),
                     ),
                   ),
+                  if (!_laSOS) ...[
+                    const SizedBox(width: 4),
+                    IconButton.outlined(
+                      tooltip: strings.commRepeatBtn,
+                      onPressed: _cauThoai == null ? null : _repeatSpeech,
+                      icon: const Icon(Icons.volume_up, size: 20),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -438,8 +421,9 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
                     ),
               ),
             ],
-            const SizedBox(height: 10),
-            if (_laSOS)
+            // Chỉ hiện nút tắt SOS khi người dùng thực hiện cử chỉ tay kích hoạt SOS
+            if (_laSOS) ...[
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -451,39 +435,8 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
                   icon: const Icon(Icons.notifications_off),
                   label: Text(strings.commStopSosBtn),
                 ),
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _cauThoai == null ? null : _repeatSpeech,
-                      icon: const Icon(Icons.volume_up),
-                      label: Text(
-                        strings.commRepeatBtn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _dangXuLy ? null : _triggerQuickSos,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFDC2626),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.warning_amber),
-                      label: Text(
-                        strings.commQuickSosBtn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
               ),
+            ],
           ],
         ),
       ),

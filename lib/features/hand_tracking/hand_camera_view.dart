@@ -31,8 +31,9 @@ class HandCameraView extends StatefulWidget {
     this.onScoreChanged,
     this.onTemplatePassed,
     this.holdDuration = const Duration(milliseconds: 1200),
-    this.enableSimulatorFallback = true,
+    this.enableSimulatorFallback = false,
     this.compactOverlay = false,
+    this.borderRadius = 12,
   });
 
   final GestureDetectedCallback onGestureDetected;
@@ -49,11 +50,14 @@ class HandCameraView extends StatefulWidget {
   /// Thời gian cần giữ đúng tư thế để chốt điểm đạt chuẩn.
   final Duration holdDuration;
 
-  /// Hiện thanh mô phỏng cử chỉ 21 khớp khi chưa có camera thật / model native (hữu ích khi test).
+  /// Hiện thanh mô phỏng cử chỉ 21 khớp (chỉ bật trong unit test khi cần).
   final bool enableSimulatorFallback;
 
   /// Khi true, chỉ hiện badge % gọn trên camera (tiêu đề và gợi ý hiển thị bên ngoài camera).
   final bool compactOverlay;
+
+  /// Bo góc khung camera (0 để tràn viền rộng tối đa).
+  final double borderRadius;
 
   @override
   State<HandCameraView> createState() => _HandCameraViewState();
@@ -69,8 +73,9 @@ class _HandCameraViewState extends State<HandCameraView>
   List<CameraDescription> _cameras = const [];
   int _selectedCameraIdx = 0;
 
-  StreamSubscription<List<HandPoint>>? _landmarkSub;
-  List<HandPoint> _currentLandmarks = const [];
+  StreamSubscription<List<List<HandPoint>>>? _handsSub;
+  List<List<HandPoint>> _currentHands = const [];
+  int _primaryHandIndex = 0;
   TemplateScoreResult? _currentScore;
   List<TemplateScoreResult> _topPredictions = const [];
 
@@ -89,7 +94,7 @@ class _HandCameraViewState extends State<HandCameraView>
     super.initState();
     _showSimulatorBar = widget.enableSimulatorFallback;
     WidgetsBinding.instance.addObserver(this);
-    _landmarkSub = _detector.landmarkStream.listen(_onLandmarksUpdated);
+    _handsSub = _detector.handsStream.listen(_onHandsUpdated);
     _initPipeline();
   }
 
@@ -236,15 +241,19 @@ class _HandCameraViewState extends State<HandCameraView>
     _currentScore = null;
   }
 
-  void _onLandmarksUpdated(List<HandPoint> landmarks) {
+  void _onHandsUpdated(List<List<HandPoint>> hands) {
     if (!mounted) return;
     final target = widget.targetTemplate;
+    final validHands = hands
+        .where((h) => h.length >= HandLandmarkIndex.count)
+        .toList(growable: false);
 
-    if (landmarks.length < HandLandmarkIndex.count) {
+    if (validHands.isEmpty) {
       _classifier.reset();
       _passHoldStartedAt = null;
       setState(() {
-        _currentLandmarks = const [];
+        _currentHands = const [];
+        _primaryHandIndex = 0;
         _currentScore = null;
         _topPredictions = const [];
         _holdProgress = 0.0;
@@ -253,12 +262,20 @@ class _HandCameraViewState extends State<HandCameraView>
     }
 
     if (target != null) {
-      // Chế độ Luyện tập & Chấm điểm theo khuôn cố định sẵn
-      final score = _scorer.score(landmarks, target);
-      widget.onScoreChanged?.call(score);
+      // Chế độ Luyện tập: chấm điểm tất cả bàn tay hiện có và chọn bàn tay khớp cao nhất
+      var bestIdx = 0;
+      var bestScore = _scorer.score(validHands[0], target);
+      for (var i = 1; i < validHands.length; i++) {
+        final s = _scorer.score(validHands[i], target);
+        if (s.overallScore > bestScore.overallScore) {
+          bestScore = s;
+          bestIdx = i;
+        }
+      }
+      widget.onScoreChanged?.call(bestScore);
 
       var progress = 0.0;
-      if (score.isPassing) {
+      if (bestScore.isPassing) {
         final now = DateTime.now();
         _passHoldStartedAt ??= now;
         final elapsedMs = now.difference(_passHoldStartedAt!).inMilliseconds;
@@ -266,7 +283,7 @@ class _HandCameraViewState extends State<HandCameraView>
             (elapsedMs / widget.holdDuration.inMilliseconds).clamp(0.0, 1.0);
         if (progress >= 1.0 && !_hasTriggeredPassForCurrentTemplate) {
           _hasTriggeredPassForCurrentTemplate = true;
-          widget.onTemplatePassed?.call(score);
+          widget.onTemplatePassed?.call(bestScore);
           widget.onGestureDetected(target.maNhanDienAI);
         }
       } else {
@@ -274,18 +291,32 @@ class _HandCameraViewState extends State<HandCameraView>
       }
 
       setState(() {
-        _currentLandmarks = landmarks;
-        _currentScore = score;
+        _currentHands = validHands;
+        _primaryHandIndex = bestIdx;
+        _currentScore = bestScore;
         _holdProgress = progress;
       });
     } else {
-      // Chế độ Giao tiếp: phân loại cử chỉ + lọc ổn định N khung hình
-      final classification = _classifier.processFrame(landmarks);
+      // Chế độ Giao tiếp: chọn bàn tay có độ khớp cử chỉ cao nhất để phân loại, đồng thời vẽ cả 2 tay
+      var bestIdx = 0;
+      if (validHands.length > 1) {
+        var bestTop = -1.0;
+        for (var i = 0; i < validHands.length; i++) {
+          final ranked = _scorer.rankTemplates(validHands[i]);
+          final topScore = ranked.isNotEmpty ? ranked.first.overallScore : 0.0;
+          if (topScore > bestTop) {
+            bestTop = topScore;
+            bestIdx = i;
+          }
+        }
+      }
+      final classification = _classifier.processFrame(validHands[bestIdx]);
       if (classification.stableGestureId != null) {
         widget.onGestureDetected(classification.stableGestureId!);
       }
       setState(() {
-        _currentLandmarks = landmarks;
+        _currentHands = validHands;
+        _primaryHandIndex = bestIdx;
         _topPredictions = classification.topPredictions;
       });
     }
@@ -307,7 +338,8 @@ class _HandCameraViewState extends State<HandCameraView>
         final score = _scorer.score(projected, target);
         widget.onScoreChanged?.call(score);
         setState(() {
-          _currentLandmarks = projected;
+          _currentHands = [projected];
+          _primaryHandIndex = 0;
           _currentScore = score;
           _holdProgress = score.isPassing ? 1.0 : 0.0;
         });
@@ -325,7 +357,7 @@ class _HandCameraViewState extends State<HandCameraView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _landmarkSub?.cancel();
+    _handsSub?.cancel();
     _disposeCamera();
     _detector.dispose();
     super.dispose();
@@ -343,7 +375,7 @@ class _HandCameraViewState extends State<HandCameraView>
       children: [
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(widget.borderRadius),
             child: Container(
               color: const Color(0xFF0F172A),
               child: Stack(
@@ -357,10 +389,11 @@ class _HandCameraViewState extends State<HandCameraView>
                         scoreResult: _currentScore,
                       ),
                     ),
-                  if (_currentLandmarks.length >= HandLandmarkIndex.count)
+                  if (_currentHands.isNotEmpty)
                     CustomPaint(
                       painter: HandSkeletonPainter(
-                        landmarks: _currentLandmarks,
+                        hands: _currentHands,
+                        primaryHandIndex: _primaryHandIndex,
                         scoreResult: _currentScore,
                         mirrorX: _isFrontCamera && _detector.isNativeReady,
                       ),

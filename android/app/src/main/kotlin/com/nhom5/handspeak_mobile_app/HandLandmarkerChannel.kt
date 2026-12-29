@@ -88,7 +88,7 @@ class HandLandmarkerChannel(
             val options = HandLandmarker.HandLandmarkerOptions.builder()
                 .setBaseOptions(baseOptions)
                 .setRunningMode(RunningMode.LIVE_STREAM)
-                .setNumHands(1)
+                .setNumHands(2)
                 .setMinHandDetectionConfidence(0.6f)
                 .setMinHandPresenceConfidence(0.6f)
                 .setMinTrackingConfidence(0.6f)
@@ -147,12 +147,15 @@ class HandLandmarkerChannel(
             mainHandler.post { sink.success(emptyList<Double>()) }
             return
         }
-        val firstHand = hands[0]
-        val flat = ArrayList<Double>(firstHand.size * 3)
-        for (lm in firstHand) {
-            flat.add(lm.x().toDouble())
-            flat.add(lm.y().toDouble())
-            flat.add(lm.z().toDouble())
+        // Gửi tối đa 2 bàn tay (mỗi bàn tay 21 khớp x 3 tọa độ = 63 giá trị nối tiếp nhau)
+        val count = minOf(hands.size, 2)
+        val flat = ArrayList<Double>(count * 21 * 3)
+        for (h in 0 until count) {
+            for (lm in hands[h]) {
+                flat.add(lm.x().toDouble())
+                flat.add(lm.y().toDouble())
+                flat.add(lm.z().toDouble())
+            }
         }
         mainHandler.post { sink.success(flat) }
     }
