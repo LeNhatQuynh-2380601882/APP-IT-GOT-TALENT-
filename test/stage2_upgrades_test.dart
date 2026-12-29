@@ -66,6 +66,31 @@ void main() {
       ], now: now);
       expect(streak3, 3);
     });
+
+    test('KetQuaLuyenTap phân biệt đúng Lịch sử Trắc nghiệm và Lịch sử Camera', () {
+      final now = DateTime(2026, 12, 23, 22, 0);
+      final quizLog = KetQuaLuyenTap(
+        maNguoiDung: 1,
+        maChuDe: 1,
+        tongSoCau: 10,
+        soCauDung: 8,
+        thoiGianHoanThanh: now,
+        loaiLuyenTap: LoaiCauHoi.imageQuiz,
+      );
+      final camLog = KetQuaLuyenTap(
+        maNguoiDung: 1,
+        maChuDe: 1,
+        tongSoCau: 5,
+        soCauDung: 5,
+        thoiGianHoanThanh: now,
+        loaiLuyenTap: LoaiCauHoi.cameraPractice,
+      );
+
+      final quizRestored = KetQuaLuyenTap.fromMap(quizLog.toMap());
+      final camRestored = KetQuaLuyenTap.fromMap(camLog.toMap());
+      expect(quizRestored.isCameraPractice, isFalse);
+      expect(camRestored.isCameraPractice, isTrue);
+    });
   });
 
   group('Giai đoạn 2 — Giao tiếp 2 chiều, Câu nhanh & Ghép câu', () {

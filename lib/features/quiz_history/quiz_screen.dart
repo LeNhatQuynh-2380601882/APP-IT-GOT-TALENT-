@@ -257,6 +257,9 @@ class _QuizScreenState extends State<QuizScreen> {
       final db = await DatabaseHelper.instance.database;
       final now = DateTime.now();
       final batch = db.batch();
+      final practiceType = _mode == _PracticeMode.cameraPractice
+          ? LoaiCauHoi.cameraPractice
+          : LoaiCauHoi.imageQuiz;
       for (final entry in _totalByTopic.entries) {
         batch.insert(
           TenBang.ketQuaLuyenTap,
@@ -266,6 +269,7 @@ class _QuizScreenState extends State<QuizScreen> {
             tongSoCau: entry.value,
             soCauDung: _correctByTopic[entry.key] ?? 0,
             thoiGianHoanThanh: now,
+            loaiLuyenTap: practiceType,
           ).toMap(),
         );
       }

@@ -21,7 +21,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'handspeak.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   Database? _db;
 
@@ -49,6 +49,11 @@ class DatabaseHelper {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await db.execute(_createSettingsTableSql);
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+        "ALTER TABLE ${TenBang.ketQuaLuyenTap} ADD COLUMN LoaiLuyenTap TEXT NOT NULL DEFAULT 'IMAGE_QUIZ'",
+      );
     }
   }
 
@@ -194,7 +199,8 @@ CREATE TABLE ${TenBang.ketQuaLuyenTap} (
   MaChuDe INTEGER NOT NULL REFERENCES ${TenBang.chuDe}(MaChuDe),
   TongSoCau INTEGER NOT NULL,
   SoCauDung INTEGER NOT NULL,
-  ThoiGianHoanThanh TEXT NOT NULL
+  ThoiGianHoanThanh TEXT NOT NULL,
+  LoaiLuyenTap TEXT NOT NULL DEFAULT 'IMAGE_QUIZ'
 )''',
     _createSettingsTableSql,
   ];

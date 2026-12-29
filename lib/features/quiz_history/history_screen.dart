@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/models/models.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/widgets/responsive_layout.dart';
 
@@ -361,10 +362,68 @@ class _HistoryScreenState extends State<HistoryScreen>
                 ),
               ),
               const SizedBox(height: 12),
-              for (final item in provider.practiceLogs) ...[
-                _buildPracticeLogCard(theme, provider, item),
-                const SizedBox(height: 10),
-              ],
+              // --- Bộ lọc Lịch sử Trắc nghiệm / Lịch sử Camera (gom Cơ bản + KVSL) ---
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(
+                        '${strings.historyAll} (${provider.practiceLogs.length})',
+                      ),
+                      selected:
+                          provider.practiceFilter == PracticeHistoryFilter.all,
+                      onSelected: (_) => provider
+                          .setPracticeFilter(PracticeHistoryFilter.all),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.quiz, size: 18),
+                      label: Text(
+                        '${strings.t('Trắc nghiệm', 'Quiz')} (${provider.quizPracticeCount})',
+                      ),
+                      selected:
+                          provider.practiceFilter == PracticeHistoryFilter.quiz,
+                      onSelected: (_) => provider
+                          .setPracticeFilter(PracticeHistoryFilter.quiz),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.videocam, size: 18),
+                      label: Text(
+                        '${strings.t('Luyện tập Camera', 'Camera Practice')} (${provider.cameraPracticeCount})',
+                      ),
+                      selected: provider.practiceFilter ==
+                          PracticeHistoryFilter.camera,
+                      onSelected: (_) => provider
+                          .setPracticeFilter(PracticeHistoryFilter.camera),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (provider.filteredPracticeLogs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+                  child: Text(
+                    provider.practiceFilter == PracticeHistoryFilter.camera
+                        ? strings.t(
+                            'Chưa có lịch sử luyện tập Camera (Cơ bản & Mở rộng KVSL).',
+                            'No Camera practice history yet (Core & Extended KVSL).',
+                          )
+                        : strings.t(
+                            'Chưa có lịch sử trắc nghiệm nhận dạng ký hiệu.',
+                            'No sign recognition quiz history yet.',
+                          ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                )
+              else
+                for (final item in provider.filteredPracticeLogs) ...[
+                  _buildPracticeLogCard(theme, strings, provider, item),
+                  const SizedBox(height: 10),
+                ],
             ],
           ),
         ),
@@ -374,8 +433,9 @@ class _HistoryScreenState extends State<HistoryScreen>
 
   Widget _buildPracticeLogCard(
     ThemeData theme,
+    AppStrings strings,
     HistoryProvider provider,
-    dynamic item,
+    KetQuaLuyenTap item,
   ) {
     final percent = item.tongSoCau > 0
         ? ((item.soCauDung / item.tongSoCau) * 100).round()
@@ -383,6 +443,9 @@ class _HistoryScreenState extends State<HistoryScreen>
     final topicName =
         provider.topicNames[item.maChuDe] ?? 'Chủ đề #${item.maChuDe}';
     final passed = percent >= 80;
+    final modeLabel = item.isCameraPractice
+        ? strings.t('Luyện tập Camera', 'Camera Practice')
+        : strings.t('Trắc nghiệm ký hiệu', 'Sign Quiz');
 
     return Card(
       child: ListTile(
@@ -391,7 +454,7 @@ class _HistoryScreenState extends State<HistoryScreen>
               ? const Color(0xFFDCFCE7)
               : const Color(0xFFFEF3C7),
           child: Icon(
-            passed ? Icons.emoji_events : Icons.school,
+            item.isCameraPractice ? Icons.videocam : Icons.quiz,
             color: passed
                 ? const Color(0xFF16A34A)
                 : const Color(0xFFD97706),
@@ -406,7 +469,7 @@ class _HistoryScreenState extends State<HistoryScreen>
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            '${item.soCauDung}/${item.tongSoCau} • '
+            '$modeLabel • ${item.soCauDung}/${item.tongSoCau} • '
             '${_formatDateTime(item.thoiGianHoanThanh)}',
           ),
         ),

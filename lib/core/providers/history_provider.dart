@@ -5,11 +5,14 @@ import '../database/seed_data.dart';
 import '../models/models.dart';
 import '../session/session.dart';
 
+enum PracticeHistoryFilter { all, quiz, camera }
+
 /// Provider quản lý trạng thái Lịch sử giao tiếp & Luyện tập
-/// (gồm trạng thái loading, xử lý lỗi và bộ lọc SOS).
+/// (gồm trạng thái loading, xử lý lỗi, bộ lọc SOS và bộ lọc Trắc nghiệm / Camera).
 class HistoryProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _sosOnly = false;
+  PracticeHistoryFilter _practiceFilter = PracticeHistoryFilter.all;
   String? _errorMessage;
   List<LichSuGiaoTiep> _commLogs = const [];
   List<KetQuaLuyenTap> _practiceLogs = const [];
@@ -20,10 +23,34 @@ class HistoryProvider extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   bool get sosOnly => _sosOnly;
+  PracticeHistoryFilter get practiceFilter => _practiceFilter;
   String? get errorMessage => _errorMessage;
   List<LichSuGiaoTiep> get commLogs => _commLogs;
   List<KetQuaLuyenTap> get practiceLogs => _practiceLogs;
   Map<int, String> get topicNames => _topicNames;
+
+  List<KetQuaLuyenTap> get filteredPracticeLogs {
+    switch (_practiceFilter) {
+      case PracticeHistoryFilter.all:
+        return _practiceLogs;
+      case PracticeHistoryFilter.quiz:
+        return _practiceLogs.where((e) => !e.isCameraPractice).toList();
+      case PracticeHistoryFilter.camera:
+        return _practiceLogs.where((e) => e.isCameraPractice).toList();
+    }
+  }
+
+  int get quizPracticeCount =>
+      _practiceLogs.where((e) => !e.isCameraPractice).length;
+
+  int get cameraPracticeCount =>
+      _practiceLogs.where((e) => e.isCameraPractice).length;
+
+  void setPracticeFilter(PracticeHistoryFilter filter) {
+    if (_practiceFilter == filter) return;
+    _practiceFilter = filter;
+    notifyListeners();
+  }
 
   /// Tổng số phiên luyện tập đã hoàn thành.
   int get totalPracticeSessions => _practiceLogs.length;
